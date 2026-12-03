@@ -454,7 +454,9 @@ describe("A pagar", () => {
     const dialog = await screen.findByRole("dialog", { name: "Confirmar pagamento" });
     expect(within(dialog).getByLabelText("Valor")).toHaveValue("190,00");
     expect(within(dialog).getByText("Internet")).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Data")).toHaveValue(`${month}-20`);
+    expect(within(dialog).getByLabelText("Data")).toHaveValue(
+      `20/${month.slice(5)}/${month.slice(0, 4)}`,
+    );
     expect(within(dialog).getByRole("button", { name: "Bia" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -877,7 +879,7 @@ describe("overdue bills", () => {
     await userEvent.click(row);
     await userEvent.click(await screen.findByRole("button", { name: "Confirmar pagamento" }));
     const dialog = await screen.findByRole("dialog", { name: "Confirmar pagamento" });
-    expect(within(dialog).getByLabelText("Data")).toHaveValue("2000-01-10");
+    expect(within(dialog).getByLabelText("Data")).toHaveValue("10/01/2000");
     await userEvent.click(within(dialog).getByRole("button", { name: "Confirmar pagamento" }));
     await waitFor(() =>
       expect(callsTo(mock, "/api/bills/recurrence/3/confirm", "POST")).toHaveLength(1),
@@ -1119,13 +1121,18 @@ describe("Início chart and upcoming bills", () => {
     expect(segments.map((s) => s.getAttribute("data-percent"))).toEqual(["68.00", "32.00"]);
   });
 
-  it("shows empty states for no spending and no upcoming bills", async () => {
-    serve({ categorySpending: [], upcoming: [] });
+  it("shows an empty state for no spending and hides Próximas contas with nothing to pay", async () => {
+    serve({
+      categorySpending: [],
+      upcoming: [],
+      plannedBillsTotal: "0.00",
+      plannedBillsUnknownCount: 0,
+    });
     renderAt("/");
     expect(
       await screen.findByText(/gastos do mês por categoria aparecem aqui/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Nenhuma conta prevista para os próximos dias.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Próximas contas" })).not.toBeInTheDocument();
   });
 
   it("shows a repeating bill once, with its next date", async () => {

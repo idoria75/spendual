@@ -367,7 +367,7 @@ function ResultRow({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * Forecast and the next bills in one dashed card. A bill that repeats (rule or plan) shows once,
+ * Forecast and the bills still to pay in the shown month, in one dashed card. A bill that repeats (rule or plan) shows once,
  * with its next due date. Tap opens the "Confirmar pagamento" sheet.
  */
 function NextBillsCard({ d, overdueCount }: { d: Dashboard; overdueCount: number }) {
@@ -380,6 +380,13 @@ function NextBillsCard({ d, overdueCount }: { d: Dashboard; overdueCount: number
     seen.add(key);
     return true;
   });
+  // Only when something of this month is still to pay (or bills are late).
+  const pending =
+    next.length > 0 ||
+    d.plannedBillsTotal !== "0.00" ||
+    d.plannedBillsUnknownCount > 0 ||
+    overdueCount > 0;
+  if (!pending) return null;
   return (
     <section
       aria-labelledby="dash-upcoming"

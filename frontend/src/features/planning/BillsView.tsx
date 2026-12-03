@@ -321,7 +321,16 @@ export function BillsView() {
   const rules = useLoad(() => fetchRules(), [version]);
   const plans = useLoad(() => fetchPlans(), [version]);
   const [editingRule, setEditingRule] = useState<RecurrenceRule | null>(null);
-  const [editingPlan, setEditingPlan] = useState<InstallmentPlanSummary | null>(null);
+  const [editingPlanId, setEditingPlanId] = useState<number | null>(null);
+  // Read from the list, so the sheet shows fresh counts after "Adiantar". While the list
+  // reloads, keep the last copy so the sheet stays open.
+  const [lastPlan, setLastPlan] = useState<InstallmentPlanSummary | null>(null);
+  const freshPlan = plans.data?.items.find((p) => p.id === editingPlanId) ?? null;
+  if (freshPlan && freshPlan !== lastPlan) setLastPlan(freshPlan);
+  const editingPlan =
+    editingPlanId === null
+      ? null
+      : (freshPlan ?? (lastPlan?.id === editingPlanId ? lastPlan : null));
 
   const failed = tab === "recurring" ? rules.failed : bills.failed;
   const retry = tab === "recurring" ? rules.reload : bills.reload;
@@ -407,7 +416,9 @@ export function BillsView() {
         />
       ) : (
         <>
-          {plans.data ? <Plans plans={plans.data.items} onOpen={setEditingPlan} /> : null}
+          {plans.data ? (
+            <Plans plans={plans.data.items} onOpen={(p) => setEditingPlanId(p.id)} />
+          ) : null}
           <Upcoming
             bills={shown}
             overdue={overdue}
@@ -461,12 +472,13 @@ export function BillsView() {
       />
       <PlanSheet
         plan={editingPlan}
-        onClose={() => setEditingPlan(null)}
+        onClose={() => setEditingPlanId(null)}
         onSaved={(message) => {
-          setEditingPlan(null);
+          setEditingPlanId(null);
           if (message) showToast(message);
           notifySaved();
         }}
+        onChanged={notifySaved}
       />
       <CreateSheet
         kind={creating}

@@ -131,6 +131,8 @@
       "saved": "Compra parcelada criada. Veja em A pagar."
     },
     "date": "Data",
+    "datePlaceholder": "dd/mm/aaaa",
+    "datePicker": "Abrir calendário",
     "method": "Método",
     "moreDetails": "Mais detalhes",
     "notes": "Observações",
@@ -207,7 +209,11 @@
         "slate": "Ardósia"
       },
       "theme": "Tema",
-      "themes": { "system": "Sistema", "light": "Claro", "dark": "Escuro" }
+      "themes": {
+        "system": "Sistema",
+        "light": "Claro",
+        "dark": "Escuro"
+      }
     },
     "export": {
       "title": "Exportar",
@@ -406,7 +412,10 @@
       "goal.withdraw": "Retirada da meta",
       "goal.complete": "Meta concluída",
       "goal.reopen": "Meta reaberta",
-      "goal.archive": "Meta arquivada"
+      "goal.archive": "Meta arquivada",
+      "transaction.correct": "Lançamento corrigido",
+      "other": "Alteração",
+      "bill.advance": "Parcela adiantada"
     },
     "field": {
       "description": "Descrição",
@@ -430,7 +439,89 @@
       "paymentMethodId": "Método",
       "payerId": "Quem pagou",
       "ownerId": "Pessoa",
-      "voidReason": "Motivo"
+      "voidReason": "Motivo",
+      "currency": "Moeda",
+      "relatedTransactionId": "Despesa reembolsada",
+      "transactionId": "Lançamento",
+      "dueDate": "Vencimento",
+      "kind": "Tipo de conta",
+      "sequenceNumber": "Nº da parcela",
+      "paidCount": "Parcelas pagas",
+      "plannedCount": "Parcelas a pagar",
+      "cancelledCount": "Parcelas canceladas",
+      "remainingAmount": "Valor restante",
+      "nextAmount": "Próxima parcela",
+      "targetAmount": "Valor da meta",
+      "targetDate": "Data da meta",
+      "finalAmount": "Valor final",
+      "balance": "Saldo",
+      "effectiveDate": "Data",
+      "other": "Outro campo"
+    },
+    "yes": "Sim",
+    "no": "Não",
+    "recordId": "Lançamento #{{id}}",
+    "entity": {
+      "Transaction": "Lançamento",
+      "RecurrenceRule": "Conta recorrente",
+      "InstallmentPlan": "Compra parcelada",
+      "RecurrenceOccurrence": "Conta recorrente",
+      "InstallmentOccurrence": "Parcela",
+      "SavingsGoal": "Meta",
+      "other": "Registro"
+    },
+    "value": {
+      "type": {
+        "expense": "Despesa",
+        "income": "Receita",
+        "other_receipt": "Outro recebimento",
+        "refund": "Reembolso",
+        "transfer": "Transferência"
+      },
+      "scope": {
+        "household": "Casa",
+        "personal": "Pessoal"
+      },
+      "state": {
+        "active": "Ativa",
+        "paused": "Pausada",
+        "ended": "Encerrada"
+      },
+      "kind": {
+        "recurrence": "Recorrente",
+        "installment": "Parcela"
+      },
+      "currency": {
+        "BRL": "Real (R$)"
+      },
+      "status": {
+        "Transaction": {
+          "planned": "Previsto",
+          "confirmed": "Confirmado",
+          "cancelled": "Cancelado",
+          "voided": "Anulado"
+        },
+        "InstallmentPlan": {
+          "active": "Em andamento",
+          "finished": "Quitada",
+          "cancelled": "Cancelada"
+        },
+        "SavingsGoal": {
+          "active": "Ativa",
+          "completed": "Concluída",
+          "archived": "Arquivada"
+        },
+        "any": {
+          "planned": "Prevista",
+          "confirmed": "Paga",
+          "cancelled": "Cancelada",
+          "voided": "Anulado",
+          "active": "Ativa",
+          "finished": "Concluída",
+          "completed": "Concluída",
+          "archived": "Arquivada"
+        }
+      }
     }
   },
   "goals": {
@@ -475,8 +566,16 @@
     "withdrawAndClose": "Retirar tudo e concluir",
     "history": "Histórico",
     "noHistory": "Nenhum movimento ainda.",
-    "kind": { "ALLOCATION": "Depósito", "WITHDRAWAL": "Retirada", "CORRECTION": "Correção" },
-    "status": { "active": "Ativa", "completed": "Concluída", "archived": "Arquivada" },
+    "kind": {
+      "ALLOCATION": "Depósito",
+      "WITHDRAWAL": "Retirada",
+      "CORRECTION": "Correção"
+    },
+    "status": {
+      "active": "Ativa",
+      "completed": "Concluída",
+      "archived": "Arquivada"
+    },
     "ofTarget": "de {{amount}} ({{percent}}%)",
     "until": "até {{date}}",
     "freeHint": "Valor que sobra do mês, fora das metas.",
@@ -557,11 +656,15 @@
       "title": "Compras parceladas",
       "progress": "{{paid}} de {{count}} pagas",
       "remaining": "restam",
-      "status": { "active": "em andamento", "finished": "quitada", "cancelled": "cancelada" }
+      "status": {
+        "active": "em andamento",
+        "finished": "quitada",
+        "cancelled": "cancelada"
+      }
     },
     "edit": {
       "ruleTitle": "Editar: {{name}}",
-      "planTitle": "Editar: {{name}}",
+      "planTitle": "{{name}}",
       "save": "Salvar alterações",
       "saved": "Alterações salvas",
       "ruleHint": "Contas já pagas não mudam. As contas previstas passam para o novo valor.",
@@ -612,6 +715,33 @@
         "preview": "{{n}}x {{each}}"
       }
     },
-    "emptyInstallments": "As parcelas do mês aparecem aqui."
+    "emptyInstallments": "As parcelas do mês aparecem aqui.",
+    "installments": {
+      "title": "Parcelas",
+      "loading": "Carregando parcelas...",
+      "failed": "Não foi possível carregar as parcelas.",
+      "number": "{{seq}}/{{count}}",
+      "checkbox": "Parcela {{seq}} de {{count}}",
+      "due": "· vence {{date}}",
+      "paidOn": "Paga em {{date}}",
+      "early": "adiantada",
+      "planned": "A pagar",
+      "cancelled": "Cancelada"
+    },
+    "advance": {
+      "button": "Adiantar",
+      "pick": "Marque as parcelas que você pagou antes do vencimento.",
+      "selected_one": "{{count}} parcela · {{amount}}",
+      "selected_other": "{{count}} parcelas · {{amount}}",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar",
+      "dateLabel": "Data do pagamento",
+      "dateHint": "As parcelas entram nos lançamentos nesta data.",
+      "back": "Voltar",
+      "save": "Confirmar adiantamento",
+      "saving": "Salvando...",
+      "done_one": "{{count}} parcela adiantada",
+      "done_other": "{{count}} parcelas adiantadas"
+    }
   }
 }

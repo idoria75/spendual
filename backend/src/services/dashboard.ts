@@ -232,9 +232,12 @@ export async function categorySpending(
     .map(([categoryId, amount]) => ({ categoryId, amount: centsToMoney(amount) }));
 }
 
-/** Next 5 planned bills due today or later. Rules must be active. Soonest first. */
-export async function upcomingBills(db: Db, now: Date): Promise<Bill[]> {
-  const dueDate = { gte: dateOnlyToDate(currentDate(now)) };
+/**
+ * Up to 5 bills still to pay in `month` (due in that month and planned), soonest first. Rules
+ * must be active. Bills of other months never show here: overdue ones have their own count.
+ */
+export async function upcomingBills(db: Db, month: string): Promise<Bill[]> {
+  const dueDate = monthRange(month);
   const [rec, ins] = await Promise.all([
     db.recurrenceOccurrence.findMany({
       where: { status: "planned", dueDate, rule: { state: "active" } },
@@ -262,8 +265,6 @@ export async function getDashboard(
   now: Date = new Date(),
 ): Promise<Dashboard> {
   await generateForAllRules(prisma, month, now);
-  // Upcoming starts today, so this month needs rows even when a later month is shown.
-  if (month > currentPeriod(now)) await generateForAllRules(prisma, currentPeriod(now), now);
   const range = monthRange(month);
   const household = { scope: "household" as const };
   const planned = { status: "planned" as const, dueDate: range };
@@ -296,7 +297,7 @@ export async function getDashboard(
     budgetFor(prisma, null, month),
     budgetFor(prisma, null, month, true),
     categorySpending(prisma, month),
-    upcomingBills(prisma, now),
+    upcomingBills(prisma, month),
     goalEntrySums(prisma, range),
     overdueBills(prisma, month, now),
   ]);

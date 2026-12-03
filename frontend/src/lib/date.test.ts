@@ -4,6 +4,7 @@ import {
   formatDayHeader,
   formatDayMonth,
   formatMonth,
+  maskDateInput,
   parseDateInput,
   addDays,
   shiftMonth,
@@ -38,4 +39,13 @@ it("shifts and formats months", () => {
 it("adds days across month and year ends", () => {
   expect(addDays("2026-10-28", 6)).toBe("2026-11-03");
   expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
+});
+
+it("masks typed dates as dd/MM/yyyy", () => {
+  expect(maskDateInput("")).toBe("");
+  expect(maskDateInput("02")).toBe("02");
+  expect(maskDateInput("021")).toBe("02/1");
+  expect(maskDateInput("02112026")).toBe("02/11/2026");
+  expect(maskDateInput("02/11/2026999")).toBe("02/11/2026");
+  expect(maskDateInput("ab0x2")).toBe("02");
 });

@@ -32,6 +32,11 @@ import { periodKeySchema, positiveMoneySchema } from "./transactions.js";
  *        PLANNED installment (paid ones stay). Without planned installments -> 409 invalid_state.
  *   POST /installment-plans/:id/cancel -> 200 InstallmentPlanSummary   body ReasonRequest
  *        Cancels every planned installment. Paid ones stay. No planned left -> 409 invalid_state.
+ *   GET  /installment-plans/:id/installments -> 200 PlanInstallmentList   (every installment, in order)
+ *   POST /installment-plans/:id/advance -> 200 PlanInstallmentList   body InstallmentAdvance
+ *        Pays the chosen planned installments ahead of time, all or none: each gets ONE confirmed
+ *        Transaction dated `transactionDate` (the day it was paid), like a confirm. An id that is
+ *        not a planned installment of this plan -> 409 invalid_state.
  *   POST /bills/:kind/:id/confirm     -> 200 Bill   body BillConfirm (kind = recurrence | installment)
  *        Creates ONE confirmed Transaction (type expense, linked to the occurrence) and
  *        marks the occurrence confirmed, in one transaction. Already confirmed -> 409 invalid_state.
@@ -197,7 +202,7 @@ export const dashboardSchema = z.object({
   categorySpending: z.array(
     z.object({ categoryId: z.number().int().nullable(), amount: moneySchema }),
   ),
-  /** Next planned bills, soonest first, at most 5, due from today on (not overdue ones). */
+  /** Planned bills due in `month`, soonest first, at most 5. Other months never show. */
   upcoming: z.array(billSchema),
   people: z.array(personSummarySchema),
 });
@@ -440,6 +445,19 @@ export const installmentPlanSummarySchema = z.object({
 export type InstallmentPlanSummary = z.infer<typeof installmentPlanSummarySchema>;
 export const installmentPlanListSchema = z.object({ items: z.array(installmentPlanSummarySchema) });
 export type InstallmentPlanList = z.infer<typeof installmentPlanListSchema>;
+
+/** One installment of a plan, with the date it was paid (its Transaction date) once paid. */
+export const planInstallmentSchema = billSchema.extend({ paidDate: dateOnlySchema.nullable() });
+export type PlanInstallment = z.infer<typeof planInstallmentSchema>;
+export const planInstallmentListSchema = z.object({ items: z.array(planInstallmentSchema) });
+export type PlanInstallmentList = z.infer<typeof planInstallmentListSchema>;
+
+/** Body of "Adiantar": the installments paid early and the day they were paid. */
+export const installmentAdvanceSchema = z.object({
+  ids: z.array(idSchema).min(1).max(60),
+  transactionDate: dateOnlySchema,
+});
+export type InstallmentAdvance = z.infer<typeof installmentAdvanceSchema>;
 
 export const trendMonthsSchema = z.object({ months: z.array(periodKeySchema) });
 export type TrendMonths = z.infer<typeof trendMonthsSchema>;

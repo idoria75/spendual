@@ -6,6 +6,7 @@ import { messageKeyFor } from "../../auth/error-messages";
 import { AmountField } from "../../components/ui/amount-input";
 import { Button } from "../../components/ui/button";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
+import { DateField, isDateValue } from "../../components/ui/date-input";
 import { Field } from "../../components/ui/field";
 import { Sheet } from "../../components/ui/sheet";
 import { formatAmountInput, formatMoney, parseAmountInput, toCents } from "../../lib/currency";
@@ -212,7 +213,7 @@ function GoalForm({
     goal?.targetAmount ? formatAmountInput(goal.targetAmount) : "",
   );
   const [date, setDate] = useState(goal?.targetDate ?? "");
-  const [errors, setErrors] = useState<{ name?: boolean; target?: boolean }>({});
+  const [errors, setErrors] = useState<{ name?: boolean; target?: boolean; date?: boolean }>({});
   const { busy, error, run } = useSubmit();
 
   const submit = (event: FormEvent) => {
@@ -230,9 +231,10 @@ function GoalForm({
     const bad = {
       name: !parsed.success && parsed.error.issues.some((i) => i.path[0] === "name"),
       target: target.trim() !== "" && targetAmount === null,
+      date: !isDateValue(date),
     };
     setErrors(bad);
-    if (!parsed.success || bad.target) return;
+    if (!parsed.success || bad.target || bad.date) return;
     void run(async () => {
       await (goal ? patchGoal(goal.id, parsed.data) : createGoal(parsed.data));
       onSaved();
@@ -263,11 +265,11 @@ function GoalForm({
         onValueChange={setTarget}
         error={errors.target ? t("form.errors.amount") : undefined}
       />
-      <Field
-        type="date"
+      <DateField
         label={t("goals.targetDate")}
         value={date}
-        onChange={(e) => setDate(e.target.value)}
+        onValueChange={setDate}
+        error={errors.date ? t("form.errors.date") : undefined}
       />
       <FormError error={error} />
       <Button type="submit" disabled={busy} className="w-full">

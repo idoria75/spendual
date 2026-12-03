@@ -9,9 +9,9 @@ import { AmountInput } from "../../components/ui/amount-input";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
+import { DateInput } from "../../components/ui/date-input";
 import { Field, Label } from "../../components/ui/field";
 import { StickyActions } from "../../components/ui/sticky-actions";
-import { Input } from "../../components/ui/input";
 import { Segmented } from "../../components/ui/segmented";
 import { Select } from "../../components/ui/select";
 import { useToast } from "../../components/ui/toast";
@@ -418,11 +418,10 @@ export function TransactionForm({
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-[3px]">
           <Label htmlFor="tx-date">{t(installing ? "form.installment.first" : "form.date")}</Label>
-          <Input
+          <DateInput
             id="tx-date"
-            type="date"
             value={values.date}
-            onChange={(e) => set("date", e.target.value)}
+            onValueChange={(date) => set("date", date)}
             aria-invalid={errors.date ? true : undefined}
           />
           {errors.date ? <p className="text-[0.75rem] text-err">{t("form.errors.date")}</p> : null}

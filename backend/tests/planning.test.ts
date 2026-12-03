@@ -218,26 +218,34 @@ describe("dashboard: categorySpending", () => {
 });
 
 describe("dashboard: upcoming", () => {
-  it("lists the next 5 planned bills from today, soonest first, active rules only", async () => {
-    // Clock is 2027-03-15. Day 10 rows in March are overdue and must not show.
-    const r10 = await rule({ description: "Dia 10", dayOfMonth: 10 });
-    expect(r10.status).toBe(201);
+  it("lists only the bills still to pay in the shown month, soonest first", async () => {
+    // Clock is 2027-03-15. The day 10 row of March is late but still pending in March.
+    await rule({ description: "Dia 10", dayOfMonth: 10 });
     await rule({ description: "Dia 20", dayOfMonth: 20 });
-    const d = await dash();
-    expect(d.upcoming.length).toBeLessThanOrEqual(5);
-    for (const b of d.upcoming) billSchema.parse(b);
-    const dates = d.upcoming.map((b) => b.dueDate);
-    expect(dates).toEqual([...dates].sort());
-    expect(dates.every((x) => x >= "2027-03-15")).toBe(true);
-    expect(d.upcoming[0]?.description).not.toBe("Dia 10");
-    expect(d.upcoming.every((b) => b.status === "planned")).toBe(true);
+    const march = await dash();
+    for (const b of march.upcoming) billSchema.parse(b);
+    expect(march.upcoming.map((b) => b.dueDate)).toEqual(["2027-03-10", "2027-03-20"]);
+    expect(march.upcoming.every((b) => b.status === "planned")).toBe(true);
+    const may = await dash("2027-05");
+    expect(may.upcoming.map((b) => b.dueDate)).toEqual(["2027-05-10", "2027-05-20"]);
   });
 
-  it("fills this month's rows even when a later month is shown (fresh data)", async () => {
-    await rule({ description: "Dia 20", dayOfMonth: 20 });
-    await prisma.recurrenceOccurrence.deleteMany();
-    const d = await dash("2027-05");
-    expect(d.upcoming.map((b) => b.dueDate)).toContain("2027-03-20");
+  it("shows each installment only in its own month", async () => {
+    await send(ctx.ana, "post", "/api/installment-plans", {
+      description: "Alarme",
+      totalAmount: "300.00",
+      installmentCount: 3,
+      firstDueDate: "2027-03-26",
+      scope: "household",
+      categoryId: ctx.categoryId,
+    });
+    const seq = async (month: string) =>
+      (await dash(month)).upcoming.map((b) => `${b.sequenceNumber}:${b.dueDate}`);
+    expect(await seq("2027-02")).toEqual([]);
+    expect(await seq("2027-03")).toEqual(["1:2027-03-26"]);
+    expect(await seq("2027-04")).toEqual(["2:2027-04-26"]);
+    expect(await seq("2027-05")).toEqual(["3:2027-05-26"]);
+    expect(await seq("2027-06")).toEqual([]);
   });
 
   it("drops bills of paused rules and bills already confirmed", async () => {
@@ -263,6 +271,7 @@ describe("dashboard: upcoming", () => {
       scope: "household",
       categoryId: ctx.categoryId,
     });
+    for (const day of [21, 22, 23, 24]) await rule({ description: `Dia ${day}`, dayOfMonth: day });
     const d = await dash();
     expect(d.upcoming).toHaveLength(5);
     expect(d.upcoming[0]?.kind).toBe("installment");

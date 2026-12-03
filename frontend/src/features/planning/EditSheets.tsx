@@ -12,11 +12,12 @@ import { messageKeyFor } from "../../auth/error-messages";
 import { AmountField } from "../../components/ui/amount-input";
 import { Button } from "../../components/ui/button";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
+import { DateInput, isDateValue } from "../../components/ui/date-input";
 import { Field, Label } from "../../components/ui/field";
-import { Input } from "../../components/ui/input";
 import { Sheet } from "../../components/ui/sheet";
 import { formatAmountInput, formatMoney, parseAmountInput, toCents } from "../../lib/currency";
 import { cancelPlan, patchPlan, patchRule } from "./api";
+import { PlanInstallments } from "./PlanInstallments";
 
 type ErrorKey = ReturnType<typeof messageKeyFor>;
 
@@ -81,7 +82,11 @@ function RuleForm({ rule, onSaved }: { rule: RecurrenceRule; onSaved: (m: string
   );
   const [unknown, setUnknown] = useState(rule.expectedAmount === null);
   const [endDate, setEndDate] = useState(rule.endDate ?? "");
-  const [errors, setErrors] = useState<{ description?: boolean; amount?: boolean }>({});
+  const [errors, setErrors] = useState<{
+    description?: boolean;
+    amount?: boolean;
+    endDate?: boolean;
+  }>({});
   const [ending, setEnding] = useState(false);
   const { busy, error, run } = useSave();
 
@@ -97,9 +102,10 @@ function RuleForm({ rule, onSaved }: { rule: RecurrenceRule; onSaved: (m: string
     const bad = {
       description: description.trim() === "",
       amount: !unknown && (newAmount === null || toCents(newAmount) <= 0n),
+      endDate: !isDateValue(endDate),
     };
     setErrors(bad);
-    if (bad.description || bad.amount) return;
+    if (bad.description || bad.amount || bad.endDate) return;
     const patch: RecurrenceRulePatch = {};
     if (description.trim() !== rule.description) patch.description = description.trim();
     if (newAmount !== rule.expectedAmount) patch.expectedAmount = newAmount;
@@ -146,14 +152,15 @@ function RuleForm({ rule, onSaved }: { rule: RecurrenceRule; onSaved: (m: string
       </label>
       <div className="flex flex-col gap-[3px]">
         <Label htmlFor="rule-end">{t("bills.create.rule.end")}</Label>
-        <Input
+        <DateInput
           id="rule-end"
-          type="date"
           value={endDate}
           min={rule.startDate}
           disabled={ended}
-          onChange={(e) => setEndDate(e.target.value)}
+          onValueChange={setEndDate}
+          aria-invalid={errors.endDate ? true : undefined}
         />
+        {errors.endDate ? <p className="text-[0.75rem] text-err">{t("form.errors.date")}</p> : null}
       </div>
       <p className="text-[0.78rem] text-muted">{t("bills.edit.ruleHint")}</p>
       <FormError error={error} />
@@ -202,10 +209,15 @@ interface PlanProps {
   plan: InstallmentPlanSummary | null;
   onClose: () => void;
   onSaved: (message: string) => void;
+  /** Installments were paid ahead of time; the sheet stays open. */
+  onChanged: () => void;
 }
 
-/** Edit a purchase in installments: name and the amount of the installments still to pay. */
-export function PlanSheet({ plan, onClose, onSaved }: PlanProps) {
+/**
+ * A purchase in installments: every installment (paid or not, with "Adiantar"), then the edit
+ * form for the name and the amount of the installments still to pay.
+ */
+export function PlanSheet({ plan, onClose, onSaved, onChanged }: PlanProps) {
   const { t } = useTranslation();
   return (
     <Sheet
@@ -213,7 +225,16 @@ export function PlanSheet({ plan, onClose, onSaved }: PlanProps) {
       onOpenChange={(open) => !open && onClose()}
       title={plan ? t("bills.edit.planTitle", { name: plan.description }) : ""}
     >
-      {plan ? <PlanForm plan={plan} onSaved={onSaved} /> : null}
+      {plan ? (
+        <div className="flex flex-col gap-5">
+          <PlanInstallments plan={plan} onChanged={onChanged} />
+          <PlanForm
+            key={`${plan.id}-${plan.paidCount}-${plan.plannedCount}`}
+            plan={plan}
+            onSaved={onSaved}
+          />
+        </div>
+      ) : null}
     </Sheet>
   );
 }

@@ -10,11 +10,13 @@ import {
   personalHistoryQuerySchema,
   dashboardQuerySchema,
   installmentPlanCreateSchema,
+  installmentAdvanceSchema,
   installmentPlanPatchSchema,
   reasonRequestSchema,
   recurrenceRuleCreateSchema,
   recurrenceRulePatchSchema,
   type InstallmentPlanList,
+  type PlanInstallmentList,
   type RecurrenceRuleList,
   type TrendMonths,
 } from "@spendual/shared";
@@ -249,6 +251,27 @@ export function planningRouter(prisma: PrismaClient, clock: () => Date = () => n
     asyncHandler(async (req, res) => {
       const patch = installmentPlanPatchSchema.parse(req.body);
       res.json(await bills.patchPlan(prisma, actorId(req), idParam(req), patch));
+    }),
+  );
+
+  r.get(
+    "/installment-plans/:id/installments",
+    asyncHandler(async (req, res) => {
+      const body: PlanInstallmentList = {
+        items: await bills.listPlanInstallments(prisma, idParam(req)),
+      };
+      res.json(body);
+    }),
+  );
+
+  r.post(
+    "/installment-plans/:id/advance",
+    asyncHandler(async (req, res) => {
+      const input = installmentAdvanceSchema.parse(req.body);
+      const body: PlanInstallmentList = {
+        items: await bills.advanceInstallments(prisma, actorId(req), idParam(req), input),
+      };
+      res.json(body);
     }),
   );
 

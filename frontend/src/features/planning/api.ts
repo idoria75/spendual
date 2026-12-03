@@ -6,6 +6,7 @@ import {
   categoryTrendsSchema,
   dashboardSchema,
   installmentPlanDetailSchema,
+  planInstallmentListSchema,
   installmentPlanListSchema,
   installmentPlanSummarySchema,
   recurrenceRuleSchema,
@@ -24,7 +25,9 @@ import {
   type CategoryTrends,
   type Dashboard,
   type InstallmentPlanCreate,
+  type InstallmentAdvance,
   type InstallmentPlanDetail,
+  type PlanInstallmentList,
   type InstallmentPlanList,
   type InstallmentPlanPatch,
   type InstallmentPlanSummary,
@@ -66,6 +69,13 @@ export const patchPlan = (
   api.patch(`/installment-plans/${id}`, body, installmentPlanSummarySchema);
 export const cancelPlan = (id: number, reason: string): Promise<InstallmentPlanSummary> =>
   api.post(`/installment-plans/${id}/cancel`, { reason }, installmentPlanSummarySchema);
+export const fetchPlanInstallments = (id: number): Promise<PlanInstallmentList> =>
+  api.get(`/installment-plans/${id}/installments`, planInstallmentListSchema);
+export const advanceInstallments = (
+  id: number,
+  body: InstallmentAdvance,
+): Promise<PlanInstallmentList> =>
+  api.post(`/installment-plans/${id}/advance`, body, planInstallmentListSchema);
 export const createRule = (body: RecurrenceRuleCreate): Promise<BillList> =>
   api.post("/recurrence-rules", body, billListSchema);
 export const createPlan = (body: InstallmentPlanCreate): Promise<InstallmentPlanDetail> =>

@@ -59,6 +59,14 @@ export function parseDateInput(text: string): DateOnly | null {
   return dateOnlySchema.safeParse(iso).success ? iso : null;
 }
 
+/** Keeps up to 8 digits and adds the slashes: "0211202" -> "02/11/202". */
+export function maskDateInput(text: string): string {
+  const digits = text.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
 /** Add months to a "YYYY-MM" key. */
 export function shiftMonth(month: string, delta: number): string {
   const [y = "0", m = "1"] = month.split("-");

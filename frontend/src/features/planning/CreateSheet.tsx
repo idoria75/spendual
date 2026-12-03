@@ -5,8 +5,8 @@ import { useAuth } from "../../auth/AuthContext";
 import { messageKeyFor } from "../../auth/error-messages";
 import { Button } from "../../components/ui/button";
 import { AmountField } from "../../components/ui/amount-input";
+import { DateInput } from "../../components/ui/date-input";
 import { Field, Label } from "../../components/ui/field";
-import { Input } from "../../components/ui/input";
 import { Segmented } from "../../components/ui/segmented";
 import { Select } from "../../components/ui/select";
 import { Sheet } from "../../components/ui/sheet";
@@ -176,11 +176,10 @@ function CreateForm({ kind, onSaved }: { kind: CreateKind; onSaved: () => void }
         <Label htmlFor="bill-start">
           {t(isRule ? "bills.create.rule.start" : "bills.create.plan.first")}
         </Label>
-        <Input
+        <DateInput
           id="bill-start"
-          type="date"
           value={v.startDate}
-          onChange={(e) => set("startDate", e.target.value)}
+          onValueChange={(date) => set("startDate", date)}
           aria-invalid={errors.startDate ? true : undefined}
         />
         {errors.startDate ? (
@@ -190,11 +189,10 @@ function CreateForm({ kind, onSaved }: { kind: CreateKind; onSaved: () => void }
       {isRule ? (
         <div className="flex flex-col gap-[3px]">
           <Label htmlFor="bill-end">{t("bills.create.rule.end")}</Label>
-          <Input
+          <DateInput
             id="bill-end"
-            type="date"
             value={v.endDate}
-            onChange={(e) => set("endDate", e.target.value)}
+            onValueChange={(date) => set("endDate", date)}
             aria-invalid={errors.endDate ? true : undefined}
           />
           {errors.endDate ? (

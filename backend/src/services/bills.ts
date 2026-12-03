@@ -12,7 +12,9 @@ import type {
   BillKind,
   BillList,
   InstallmentPlanCreate,
+  InstallmentAdvance,
   InstallmentPlanDetail,
+  PlanInstallment,
   InstallmentPlanPatch,
   InstallmentPlanSummary,
   RecurrenceRule as RuleDto,
@@ -413,62 +415,69 @@ export function confirmBill(
   input: BillConfirm,
 ): Promise<Bill> {
   return withRetry(() =>
-    prisma.$transaction(async (tx) => {
-      const cur = await lockBill(tx, kind, id);
-      requirePlanned(cur);
-      if (kind === "recurrence") {
-        const rule = await tx.recurrenceRule.findUnique({
-          where: { id: cur.parentId },
-          select: { state: true },
-        });
-        if (rule?.state === "ended") {
-          throw new AppError(409, "invalid_state", "The recurrence rule has ended");
-        }
-      }
-      const amount = input.amount ?? cur.expectedAmount;
-      if (amount === null)
-        throw invalid("amount", "Amount required: the expected amount is unknown");
-      if (cur.categoryId == null) throw invalid("categoryId", "Category required");
-
-      const payerId = input.payerId ?? cur.payerId ?? actorId;
-      const accountId = input.accountId !== undefined ? input.accountId : cur.accountId;
-      const paymentMethodId =
-        input.paymentMethodId !== undefined ? input.paymentMethodId : cur.paymentMethodId;
-      if (input.payerId !== undefined) await assertActiveUser(tx, input.payerId, "payerId");
-      // Check the final values, inherited ones too: an archived account must not be used.
-      await assertCatalogActive(
-        tx,
-        { categoryId: cur.categoryId, accountId, paymentMethodId },
-        "expense",
-      );
-
-      const txn = await tx.transaction.create({
-        data: {
-          type: "expense",
-          status: "confirmed",
-          amount: parseMoney(amount),
-          description: cur.description,
-          transactionDate: dateOnlyToDate(input.transactionDate ?? cur.dueDate),
-          scope: cur.scope,
-          ownerId: cur.ownerId,
-          payerId,
-          categoryId: cur.categoryId,
-          accountId,
-          paymentMethodId,
-          notes: input.notes ?? null,
-          ...(kind === "recurrence"
-            ? { recurrenceOccurrenceId: id }
-            : { installmentOccurrenceId: id }),
-          createdById: actorId,
-          updatedById: actorId,
-        },
-      });
-      await setStatus(tx, kind, id, "confirmed");
-      const after: Bill = { ...cur, status: "confirmed", transactionId: txn.id };
-      await auditBill(tx, actorId, "bill.confirm", cur, after, null);
-      return after;
-    }),
+    prisma.$transaction((tx) => confirmInTx(tx, actorId, kind, id, input, "bill.confirm")),
   );
+}
+
+/** Confirm one planned bill inside the caller's transaction: one Transaction, one audit row. */
+async function confirmInTx(
+  tx: Db,
+  actorId: number,
+  kind: BillKind,
+  id: number,
+  input: BillConfirm,
+  action: "bill.confirm" | "bill.advance",
+): Promise<Bill> {
+  const cur = await lockBill(tx, kind, id);
+  requirePlanned(cur);
+  if (kind === "recurrence") {
+    const rule = await tx.recurrenceRule.findUnique({
+      where: { id: cur.parentId },
+      select: { state: true },
+    });
+    if (rule?.state === "ended") {
+      throw new AppError(409, "invalid_state", "The recurrence rule has ended");
+    }
+  }
+  const amount = input.amount ?? cur.expectedAmount;
+  if (amount === null) throw invalid("amount", "Amount required: the expected amount is unknown");
+  if (cur.categoryId == null) throw invalid("categoryId", "Category required");
+
+  const payerId = input.payerId ?? cur.payerId ?? actorId;
+  const accountId = input.accountId !== undefined ? input.accountId : cur.accountId;
+  const paymentMethodId =
+    input.paymentMethodId !== undefined ? input.paymentMethodId : cur.paymentMethodId;
+  if (input.payerId !== undefined) await assertActiveUser(tx, input.payerId, "payerId");
+  // Check the final values, inherited ones too: an archived account must not be used.
+  await assertCatalogActive(
+    tx,
+    { categoryId: cur.categoryId, accountId, paymentMethodId },
+    "expense",
+  );
+
+  const txn = await tx.transaction.create({
+    data: {
+      type: "expense",
+      status: "confirmed",
+      amount: parseMoney(amount),
+      description: cur.description,
+      transactionDate: dateOnlyToDate(input.transactionDate ?? cur.dueDate),
+      scope: cur.scope,
+      ownerId: cur.ownerId,
+      payerId,
+      categoryId: cur.categoryId,
+      accountId,
+      paymentMethodId,
+      notes: input.notes ?? null,
+      ...(kind === "recurrence" ? { recurrenceOccurrenceId: id } : { installmentOccurrenceId: id }),
+      createdById: actorId,
+      updatedById: actorId,
+    },
+  });
+  await setStatus(tx, kind, id, "confirmed");
+  const after: Bill = { ...cur, status: "confirmed", transactionId: txn.id };
+  await auditBill(tx, actorId, action, cur, after, null);
+  return after;
 }
 
 export function cancelBill(
@@ -600,6 +609,67 @@ export function cancelPlan(
         reason,
       });
       return planSummary(after);
+    }),
+  );
+}
+
+async function planInstallments(db: Db | PrismaClient, planId: number): Promise<PlanInstallment[]> {
+  const rows = await db.installmentOccurrence.findMany({
+    where: { planId },
+    orderBy: { sequenceNumber: "asc" },
+    include: { plan: true, transaction: { select: { id: true, transactionDate: true } } },
+  });
+  return rows.map((o) => ({
+    ...installmentBill(o),
+    paidDate: o.transaction ? dateToDateOnly(o.transaction.transactionDate) : null,
+  }));
+}
+
+/** Every installment of a plan, in order, with the day each paid one was paid. */
+export async function listPlanInstallments(
+  prisma: PrismaClient,
+  planId: number,
+): Promise<PlanInstallment[]> {
+  const plan = await prisma.installmentPlan.findUnique({ where: { id: planId } });
+  if (!plan) throw new AppError(404, "not_found", "Installment plan not found");
+  return planInstallments(prisma, planId);
+}
+
+/**
+ * Pay installments ahead of time (to free credit card limit). All or none: each chosen planned
+ * installment is confirmed with a Transaction dated on the day it was paid.
+ */
+export function advanceInstallments(
+  prisma: PrismaClient,
+  actorId: number,
+  planId: number,
+  input: InstallmentAdvance,
+): Promise<PlanInstallment[]> {
+  return withRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const plan = await lockPlan(tx, planId);
+      const ids = [...new Set(input.ids)].sort((x, y) => x - y);
+      for (const id of ids) {
+        const row = plan.occurrences.find((o) => o.id === id);
+        if (!row || row.status !== "planned") {
+          throw new AppError(
+            409,
+            "invalid_state",
+            `Installment ${id} is not a planned installment of this plan`,
+          );
+        }
+      }
+      for (const id of ids) {
+        await confirmInTx(
+          tx,
+          actorId,
+          "installment",
+          id,
+          { transactionDate: input.transactionDate },
+          "bill.advance",
+        );
+      }
+      return planInstallments(tx, planId);
     }),
   );
 }

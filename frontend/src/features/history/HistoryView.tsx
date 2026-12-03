@@ -8,7 +8,7 @@ import { formatDateTime } from "../../lib/date";
 import { useLoad } from "../planning/use-load";
 import { useLookups } from "../transactions/lookups";
 import { fetchAuditLog } from "./api";
-import { changedFields, entitySummary, showValue } from "./history";
+import { changedFields, entitySummary, fieldLabel, showValue } from "./history";
 
 /** Filter chips: the label key and the entity types behind it (null = all). */
 const FILTERS = [
@@ -27,18 +27,20 @@ function useActorName() {
 function Detail({ item, onClose }: { item: AuditLogItem | null; onClose: () => void }) {
   const { t } = useTranslation();
   const actor = useActorName();
+  const { data: lookups } = useLookups();
   const changes = item ? changedFields(item) : [];
+  const ctx = { t, entityType: item?.entityType ?? "", lookups: lookups ?? null };
   return (
     <Sheet
       open={item !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={item ? entitySummary(item) : ""}
+      title={item ? entitySummary(item, t) : ""}
     >
       {item ? (
         <div className="flex flex-col gap-3 pb-2">
           <p className="text-[0.85rem] text-muted">
             {[
-              t(`history.action.${item.action}`, { defaultValue: item.action }),
+              t(`history.action.${item.action}`, { defaultValue: t("history.action.other") }),
               actor(item.actorId),
               formatDateTime(item.createdAt),
             ].join(" · ")}
@@ -51,13 +53,13 @@ function Detail({ item, onClose }: { item: AuditLogItem | null; onClose: () => v
           <ul className="flex flex-col gap-2">
             {changes.map((c) => (
               <li key={c.field} className="rounded-input bg-bg px-3 py-2 text-[0.85rem]">
-                <span className="block font-semibold">
-                  {t(`history.field.${c.field}`, { defaultValue: c.field })}
-                </span>
+                <span className="block font-semibold">{fieldLabel(c.field, t)}</span>
                 {item.before === null ? null : (
-                  <span className="block text-muted line-through">{showValue(c.before)}</span>
+                  <span className="block text-muted line-through">
+                    {showValue(c.field, c.before, ctx)}
+                  </span>
                 )}
-                <span className="block tabular-nums">{showValue(c.after)}</span>
+                <span className="block tabular-nums">{showValue(c.field, c.after, ctx)}</span>
               </li>
             ))}
           </ul>
@@ -127,10 +129,10 @@ export function HistoryView() {
                 onClick={() => setOpen(e)}
                 className="flex min-h-[56px] w-full flex-col justify-center rounded-input bg-surface px-3 py-2 text-left"
               >
-                <span className="font-semibold">{entitySummary(e)}</span>
+                <span className="font-semibold">{entitySummary(e, t)}</span>
                 <span className="text-[0.8rem] text-muted">
                   {[
-                    t(`history.action.${e.action}`, { defaultValue: e.action }),
+                    t(`history.action.${e.action}`, { defaultValue: t("history.action.other") }),
                     actor(e.actorId),
                     formatDateTime(e.createdAt),
                   ].join(" · ")}

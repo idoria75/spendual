@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { App } from "../../App";
 import { resetCsrfToken } from "../../lib/api-client";
 import { json, mockFetch, shellStubs, user, type Handler } from "../../test/fetch-mock";
-import { changedFields, entitySummary } from "./history";
+import i18n from "../../i18n";
+import { changedFields, entitySummary, fieldLabel, showValue } from "./history";
 
 const event = (id: number, over: Record<string, unknown> = {}) => ({
   id,
@@ -23,13 +24,40 @@ const event = (id: number, over: Record<string, unknown> = {}) => ({
 describe("history helpers", () => {
   it("names the entity and lists only the fields that changed", () => {
     const e = event(1);
-    expect(entitySummary(e)).toBe("Pão francês");
-    expect(entitySummary(event(2, { before: null, after: {}, entityType: "SavingsGoal" }))).toBe(
-      "SavingsGoal #5",
+    const t = i18n.t;
+    expect(entitySummary(e, t)).toBe("Pão francês");
+    expect(entitySummary(event(2, { before: null, after: {}, entityType: "SavingsGoal" }), t)).toBe(
+      "Meta #5",
     );
     expect(changedFields(e)).toEqual([
       { field: "description", before: "Pão", after: "Pão francês" },
     ]);
+  });
+
+  it("shows every field name and value in PT-BR", () => {
+    const t = i18n.t;
+    const lookups = {
+      users: [{ id: 1, displayName: "Ana" }],
+      categories: [{ id: 4, name: "Casa" }],
+      accounts: [],
+      paymentMethods: [{ id: 2, name: "Pix" }],
+    } as never;
+    const ctx = { t, entityType: "Transaction", lookups };
+    expect(fieldLabel("currency", t)).toBe("Moeda");
+    expect(fieldLabel("relatedTransactionId", t)).toBe("Despesa reembolsada");
+    expect(fieldLabel("somethingNew", t)).toBe("Outro campo");
+    expect(showValue("status", "confirmed", ctx)).toBe("Confirmado");
+    expect(showValue("status", "active", { ...ctx, entityType: "SavingsGoal" })).toBe("Ativa");
+    expect(showValue("type", "expense", ctx)).toBe("Despesa");
+    expect(showValue("scope", "household", ctx)).toBe("Casa");
+    expect(showValue("currency", "BRL", ctx)).toBe("Real (R$)");
+    expect(showValue("amount", "59.9", ctx)).toMatch(/^R\$\s59,90$/);
+    expect(showValue("transactionDate", "2026-11-02", ctx)).toBe("02/11/2026");
+    expect(showValue("categoryId", 4, ctx)).toBe("Casa");
+    expect(showValue("paymentMethodId", 2, ctx)).toBe("Pix");
+    expect(showValue("payerId", 1, ctx)).toBe("Ana");
+    expect(showValue("relatedTransactionId", 9, ctx)).toBe("Lançamento #9");
+    expect(showValue("notes", null, ctx)).toBe("–");
   });
 });
 
