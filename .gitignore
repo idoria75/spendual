@@ -9,3 +9,5 @@ test-results/
 blob-report/
 feedback/
 screenshots/
+start-claude.sh
+stop-claude.sh
