@@ -23,6 +23,7 @@ export function EntrySheet() {
               : "form.titleNew",
       )}
       tall
+      keepOpenOnOutsideClick
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         amountRef.current?.focus();

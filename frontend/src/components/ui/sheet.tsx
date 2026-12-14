@@ -13,10 +13,20 @@ interface SheetProps {
   /** Tall sheet on phones (entry form). */
   tall?: boolean;
   onOpenAutoFocus?: (event: Event) => void;
+  /** Keep the sheet open on a click or tap outside it (forms that hold typed data). */
+  keepOpenOnOutsideClick?: boolean;
 }
 
 /** Bottom sheet on phones, centered dialog from 768px (ui-guidelines §6.7). No motion. */
-export function Sheet({ open, onOpenChange, title, children, tall, onOpenAutoFocus }: SheetProps) {
+export function Sheet({
+  open,
+  onOpenChange,
+  title,
+  children,
+  tall,
+  onOpenAutoFocus,
+  keepOpenOnOutsideClick,
+}: SheetProps) {
   const { t } = useTranslation();
   // No Dialog.Trigger here (the sheet is opened from several places), so Radix cannot
   // restore focus alone. Remember the opener before Radix moves focus into the sheet.
@@ -32,6 +42,9 @@ export function Sheet({ open, onOpenChange, title, children, tall, onOpenAutoFoc
         <Dialog.Content
           aria-describedby={undefined}
           {...(onOpenAutoFocus ? { onOpenAutoFocus } : {})}
+          {...(keepOpenOnOutsideClick
+            ? { onInteractOutside: (e: Event) => e.preventDefault() }
+            : {})}
           onCloseAutoFocus={(event) => {
             if (opener.current?.isConnected) {
               event.preventDefault();

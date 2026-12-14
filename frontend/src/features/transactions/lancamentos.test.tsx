@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { App } from "../../App";
@@ -192,6 +192,19 @@ describe("Categories sorted by use", () => {
     const before = lookupCalls();
     await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(lookupCalls()).toBe(before + 1));
+  });
+});
+
+describe("Novo lançamento outside click", () => {
+  it("stays open and keeps typed data on a click outside", async () => {
+    mockFetch(base());
+    renderAt("/lancamentos");
+    const dialog = await openForm();
+    await userEvent.type(within(dialog).getByLabelText("Valor"), "1234");
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+    expect(screen.getByRole("dialog", { name: "Novo lançamento" })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Valor")).toHaveValue("12,34");
   });
 });
 
