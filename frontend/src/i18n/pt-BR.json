@@ -296,7 +296,27 @@
     "below": "▼ {{amount}} abaixo",
     "onBudget": "no orçamento",
     "empty": "Os gastos da casa por categoria aparecem aqui, mês a mês, depois dos primeiros lançamentos.",
-    "failed": "Não foi possível carregar as análises."
+    "failed": "Não foi possível carregar as análises.",
+    "split": {
+      "title": "Divisão dos gastos",
+      "filter": "Gastos pessoais",
+      "withPersonal": "Com pessoais",
+      "householdOnly": "Só da casa",
+      "byPerson": "Quem pagou",
+      "byPersonHint": "Gastos da casa por quem pagou, mais os gastos pessoais de cada um.",
+      "byPersonHintHousehold": "Gastos da casa por quem pagou.",
+      "byScope": "Casa e pessoais",
+      "byScopeHintHousehold": "Só os gastos da casa. Escolha \"Com pessoais\" para ver a divisão.",
+      "household": "Casa",
+      "personalOf": "Pessoal {{name}}",
+      "noPayer": "Sem pagador",
+      "chartLabel": "{{name}}, {{range}}",
+      "segmentTitle": "{{label}}: {{amount}}",
+      "totals": "Total do período",
+      "partialNote": "* Mês em andamento.",
+      "empty": "Ainda não há gastos neste período.",
+      "failed": "Não foi possível carregar a divisão dos gastos."
+    }
   },
   "dashboard": {
     "planned": "Previsão · inclui planejados",

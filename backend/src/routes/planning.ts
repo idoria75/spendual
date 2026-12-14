@@ -32,6 +32,7 @@ import {
 import {
   MAX_TREND_MONTHS,
   getCategoryTrends,
+  getSpendingSplit,
   getTrendMonths,
   monthsBetween,
 } from "../services/analytics.js";
@@ -71,24 +72,39 @@ export function planningRouter(prisma: PrismaClient, clock: () => Date = () => n
     }),
   );
 
+  /** The range of the analytics endpoints: valid, not in the future, at most 60 months. */
+  const trendRange = (req: Request, now: Date) => {
+    const { from, to } = categoryTrendsQuerySchema.parse(req.query);
+    const problems: Record<string, string> = {};
+    if (from < addPeriods(currentPeriod(now), -TREND_MONTHS_BACK)) {
+      problems.from = `Must be within ${TREND_MONTHS_BACK} months back`;
+    }
+    if (to > currentPeriod(now)) problems.to = "Must not be after the current month";
+    if (from > to) problems.to = "Must not be before from";
+    else if (monthsBetween(from, to).length > MAX_TREND_MONTHS) {
+      problems.to = `At most ${MAX_TREND_MONTHS} months`;
+    }
+    if (Object.keys(problems).length > 0) {
+      throw new AppError(400, "validation_error", "Invalid request", problems);
+    }
+    return { from, to };
+  };
+
   r.get(
     "/analytics/categories",
     asyncHandler(async (req, res) => {
-      const { from, to } = categoryTrendsQuerySchema.parse(req.query);
       const now = clock();
-      const problems: Record<string, string> = {};
-      if (from < addPeriods(currentPeriod(now), -TREND_MONTHS_BACK)) {
-        problems.from = `Must be within ${TREND_MONTHS_BACK} months back`;
-      }
-      if (to > currentPeriod(now)) problems.to = "Must not be after the current month";
-      if (from > to) problems.to = "Must not be before from";
-      else if (monthsBetween(from, to).length > MAX_TREND_MONTHS) {
-        problems.to = `At most ${MAX_TREND_MONTHS} months`;
-      }
-      if (Object.keys(problems).length > 0) {
-        throw new AppError(400, "validation_error", "Invalid request", problems);
-      }
+      const { from, to } = trendRange(req, now);
       res.json(await getCategoryTrends(prisma, from, to, now));
+    }),
+  );
+
+  r.get(
+    "/analytics/split",
+    asyncHandler(async (req, res) => {
+      const now = clock();
+      const { from, to } = trendRange(req, now);
+      res.json(await getSpendingSplit(prisma, from, to, now));
     }),
   );
 

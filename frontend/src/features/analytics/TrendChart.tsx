@@ -1,9 +1,9 @@
 import type { TrendPoint } from "@spendual/shared";
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { formatMoney, fromCents, toCents } from "../../lib/currency";
+import { usePlotScroll } from "./plot-scroll";
 import { averageCents, axisScale, isOver, shortMonth, wholeReais } from "./trend";
 
 const H = 230;
@@ -12,8 +12,6 @@ const PAD_R = 8;
 const MARGIN_TOP = 22;
 /** Narrowest month column. Wider ranges scroll sideways instead of squeezing the bars. */
 const BAND_MIN = 44;
-/** Plot width before the real width is measured (a 390 px phone). */
-const DEFAULT_PLOT_W = 296;
 
 const axisFmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 
@@ -34,21 +32,10 @@ export function TrendChart({
 }) {
   const { t } = useTranslation();
   const hatchId = useId();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; left: number } | null>(null);
-  const [width, setWidth] = useState(DEFAULT_PLOT_W);
-  const [dragging, setDragging] = useState(false);
-
-  // The plot is drawn 1:1 in pixels, so the fixed axis next to it always lines up.
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth > 0) setWidth(el.clientWidth);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const { scrollRef, plotW, scrolls, dragging, handlers } = usePlotScroll(
+    points.length * BAND_MIN + PAD_R,
+    points,
+  );
 
   const avg = averageCents(points);
   const amounts = points.map((p) => toCents(p.amount));
@@ -59,35 +46,12 @@ export function TrendChart({
   const years = new Set(points.map((p) => p.month.slice(0, 4)));
   const showYear = years.size > 1;
   const marginBottom = showYear ? 40 : 26;
-  const plotW = Math.max(points.length * BAND_MIN + PAD_R, width);
-  const scrolls = plotW > width;
   const ih = H - MARGIN_TOP - marginBottom;
   const band = (plotW - PAD_R) / points.length;
   const bw = Math.min(band * 0.58, 44);
   // Position on the scale from integer math; only the final ratio is a float.
   const y = (cents: bigint) => MARGIN_TOP + ih - (Number((cents * 10000n) / maxCents) / 10000) * ih;
   const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
-
-  // Open on the newest months; older ones are a drag away.
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [points, plotW]);
-
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse" || !scrolls || !scrollRef.current) return;
-    drag.current = { x: e.clientX, left: scrollRef.current.scrollLeft };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDragging(true);
-  };
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!drag.current || !scrollRef.current) return;
-    scrollRef.current.scrollLeft = drag.current.left - (e.clientX - drag.current.x);
-  };
-  const endDrag = () => {
-    drag.current = null;
-    setDragging(false);
-  };
 
   const budgetPath = points
     .map((p, i) => {
@@ -130,10 +94,7 @@ export function TrendChart({
           ref={scrollRef}
           data-testid="trend-scroll"
           data-scrolls={scrolls}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
+          {...handlers}
           className={cn(
             "min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]",
             scrolls && (dragging ? "cursor-grabbing select-none" : "cursor-grab"),

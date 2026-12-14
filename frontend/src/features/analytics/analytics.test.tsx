@@ -20,7 +20,7 @@ const series = (categoryId: number | null, amounts: string[], budgets: (string |
 });
 
 const lookups = {
-  users: [user],
+  users: [user, { id: 2, displayName: "Beto", tonePalette: "rose" }],
   categories: [
     { id: 1, name: "Mercado", kind: "expense", active: true },
     { id: 2, name: "Lazer", kind: "expense", active: true },
@@ -50,12 +50,34 @@ const dataMonths = Array.from({ length: 24 }, (_, i) => shiftMonth(to, -i)).filt
   (m) => !gaps.includes(m),
 );
 let queries: string[] = [];
+let splitQueries: string[] = [];
+// Ana paid 100 for the house, Beto 50 plus 40 personal; 10 this month with no payer.
+const split = {
+  from: shiftMonth(to, -5),
+  to,
+  months: [
+    {
+      month: shiftMonth(to, -1),
+      partial: false,
+      household: [
+        { userId: 1, amount: "100.00" },
+        { userId: 2, amount: "50.00" },
+      ],
+      personal: [{ userId: 2, amount: "40.00" }],
+    },
+    { month: to, partial: true, household: [{ userId: null, amount: "10.00" }], personal: [] },
+  ],
+};
 const handler: Handler = (req) => {
   const [path, query = ""] = req.url.split("?");
   if (path === "/api/auth/me") return json(200, user);
   if (path === "/api/auth/csrf") return json(200, { csrfToken: "tok" });
   if (path === "/api/lookups") return json(200, lookups);
   if (path === "/api/analytics/months") return json(200, { months: dataMonths });
+  if (path === "/api/analytics/split") {
+    splitQueries.push(query);
+    return json(200, split);
+  }
   if (path === "/api/analytics/categories") {
     queries.push(query);
     return json(200, trends(new URLSearchParams(query).get("from") ?? to));
@@ -67,6 +89,7 @@ beforeEach(() => {
   resetCsrfToken();
   localStorage.clear();
   queries = [];
+  splitQueries = [];
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -260,5 +283,48 @@ describe("Análises", () => {
     expect(
       await within(await screen.findByRole("main")).findByRole("link", { name: /Análises/ }),
     ).toHaveAttribute("href", "/analises");
+  });
+});
+
+describe("Divisão dos gastos", () => {
+  const rows = (name: string) =>
+    within(within(screen.getByRole("region", { name })).getByRole("list")).getAllByRole("listitem");
+
+  it("shows who paid and household vs personal, with personal spending by default", async () => {
+    mockFetch(handler);
+    renderAnalises();
+    expect(await screen.findByRole("img", { name: /^Quem pagou,/ })).toBeInTheDocument();
+    expect(splitQueries[0]).toBe(`from=${shiftMonth(to, -5)}&to=${to}`);
+    expect(screen.getByRole("radio", { name: "Com pessoais" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    // 200 in all: Ana 100, Beto 50 + 40, no payer 10.
+    const person = rows("Quem pagou");
+    expect(person).toHaveLength(3);
+    expect(person[0]).toHaveTextContent(/Ana.*100,00.*50%/);
+    expect(person[1]).toHaveTextContent(/Beto.*90,00.*45%/);
+    expect(person[2]).toHaveTextContent(/Sem pagador.*10,00.*5%/);
+    // Ana has no personal spending, so no row for her.
+    const scope = rows("Casa e pessoais");
+    expect(scope).toHaveLength(2);
+    expect(scope[0]).toHaveTextContent(/Casa.*160,00.*80%/);
+    expect(scope[1]).toHaveTextContent(/Pessoal Beto.*40,00.*20%/);
+    const columns = screen.getAllByTestId("split-person-column");
+    expect(columns.map((c) => c.getAttribute("data-partial"))).toEqual(["false", "true"]);
+  });
+
+  it("leaves personal spending out on Só da casa", async () => {
+    mockFetch(handler);
+    renderAnalises();
+    await screen.findByRole("img", { name: /^Quem pagou,/ });
+    await userEvent.click(screen.getByRole("radio", { name: "Só da casa" }));
+    const person = rows("Quem pagou");
+    expect(person[1]).toHaveTextContent(/Beto.*50,00.*31%/);
+    const scope = rows("Casa e pessoais");
+    expect(scope).toHaveLength(1);
+    expect(scope[0]).toHaveTextContent(/Casa.*160,00.*100%/);
+    // Changing the filter asks the server nothing new.
+    expect(splitQueries).toHaveLength(1);
   });
 });

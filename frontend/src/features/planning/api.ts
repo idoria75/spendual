@@ -13,6 +13,7 @@ import {
   recurrenceRuleListSchema,
   setupStatusSchema,
   personalHistorySchema,
+  spendingSplitSchema,
   trendMonthsSchema,
   type AllowanceCreate,
   type AllowanceOverview,
@@ -37,6 +38,7 @@ import {
   type RecurrenceRuleList,
   type SetupStatus,
   type PersonalHistory,
+  type SpendingSplit,
   type TrendMonths,
 } from "@spendual/shared";
 import { api } from "../../lib/api-client";
@@ -98,6 +100,9 @@ export const fetchPersonalHistory = (
   to: string,
 ): Promise<PersonalHistory> =>
   api.get(`/personal/history?userId=${userId}&from=${from}&to=${to}`, personalHistorySchema);
+
+export const fetchSpendingSplit = (from: string, to: string): Promise<SpendingSplit> =>
+  api.get(`/analytics/split?from=${from}&to=${to}`, spendingSplitSchema);
 
 export const fetchTrendMonths = (): Promise<TrendMonths> =>
   api.get("/analytics/months", trendMonthsSchema);

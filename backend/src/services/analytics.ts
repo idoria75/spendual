@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import type { CategoryTrends, TrendSeries } from "@spendual/shared";
+import type { CategoryTrends, SpendingSplit, SplitShare, TrendSeries } from "@spendual/shared";
 import { centsToMoney, moneyToCents } from "../domain/accounting.js";
 import {
   TREND_MONTHS_BACK,
@@ -122,6 +122,85 @@ export async function getCategoryTrends(
     to,
     overall: series(null, total, budgetKey(null).categoryKey),
     categories: listed,
+  };
+}
+
+/**
+ * Spending per month split by person: household spending by payer, personal spending by owner.
+ * Same amounts as the trends: confirmed expenses minus their linked confirmed refunds, and a
+ * refund counts in its expense's month and for its expense's payer or owner.
+ */
+export async function getSpendingSplit(
+  db: Db,
+  from: string,
+  to: string,
+  now: Date = new Date(),
+): Promise<SpendingSplit> {
+  const months = monthsBetween(from, to);
+  const current = currentPeriod(now);
+  const where = {
+    type: "expense" as const,
+    transactionDate: {
+      gte: dateOnlyToDate(`${from}-01`),
+      lt: dateOnlyToDate(`${nextPeriod(to)}-01`),
+    },
+  };
+  const select = { scope: true, ownerId: true, payerId: true, transactionDate: true } as const;
+  const [expenses, refunds] = await Promise.all([
+    db.transaction.findMany({
+      where: { status: "confirmed", ...where },
+      select: { amount: true, ...select },
+    }),
+    db.transaction.findMany({
+      where: {
+        status: "confirmed",
+        type: "refund",
+        relatedTransaction: { is: { status: "confirmed", ...where } },
+      },
+      select: { amount: true, relatedTransaction: { select } },
+    }),
+  ]);
+
+  // sums.get("household:<id>" | "personal:<id>").get(month): cents. "none" for a null user.
+  const sums = new Map<string, Map<string, bigint>>();
+  const add = (
+    row: { scope: "household" | "personal"; ownerId: number | null; payerId: number | null },
+    date: Date,
+    amount: bigint,
+  ) => {
+    const userId = row.scope === "personal" ? row.ownerId : row.payerId;
+    const key = `${row.scope}:${userId ?? "none"}`;
+    const month = date.toISOString().slice(0, 7);
+    const perMonth = sums.get(key) ?? new Map<string, bigint>();
+    perMonth.set(month, (perMonth.get(month) ?? 0n) + amount);
+    sums.set(key, perMonth);
+  };
+  for (const e of expenses) add(e, e.transactionDate, cents(e.amount));
+  for (const r of refunds) {
+    if (r.relatedTransaction) {
+      add(r.relatedTransaction, r.relatedTransaction.transactionDate, -cents(r.amount));
+    }
+  }
+
+  const keys = [...sums.keys()].sort();
+  const shares = (scope: "household" | "personal", month: string): SplitShare[] =>
+    keys.flatMap((key) => {
+      const [keyScope, user] = key.split(":");
+      if (keyScope !== scope) return [];
+      const amount = sums.get(key)?.get(month) ?? 0n;
+      if (amount === 0n) return [];
+      return [{ userId: user === "none" ? null : Number(user), amount: centsToMoney(amount) }];
+    });
+
+  return {
+    from,
+    to,
+    months: months.map((month) => ({
+      month,
+      partial: month === current,
+      household: shares("household", month),
+      personal: shares("personal", month),
+    })),
   };
 }
 

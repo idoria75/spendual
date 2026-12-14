@@ -14,6 +14,7 @@ import { CategoryPicker } from "../transactions/CategoryPicker";
 import { categoryColor } from "../transactions/CategoryTile";
 import { useLookups } from "../transactions/lookups";
 import { useMonth } from "../transactions/month";
+import { SplitSection } from "./SplitSection";
 import { TrendChart } from "./TrendChart";
 import {
   RANGES,
@@ -217,6 +218,7 @@ export function AnalyticsView() {
           />
         </>
       )}
+      {from && to ? <SplitSection from={from} to={to} /> : null}
     </section>
   );
 }

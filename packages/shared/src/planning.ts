@@ -379,6 +379,39 @@ export const categoryTrendsSchema = z.object({
 export type CategoryTrends = z.infer<typeof categoryTrendsSchema>;
 
 /**
+ * Spending split (page "Análises"). Read only.
+ *   GET /analytics/split?from=&to=   -> 200 SpendingSplit
+ *
+ * Rules:
+ *  - Same range rules and same amounts as /analytics/categories: confirmed expenses, net of
+ *    linked refunds, a refund counts in the month of its expense.
+ *  - `household` is household spending per payer. `userId` null = no payer recorded.
+ *  - `personal` is personal spending per owner.
+ *  - A share is listed only when its amount is not zero. Every month of the range is listed.
+ *  - `partial` is true for the current month.
+ */
+export const splitShareSchema = z.object({
+  userId: z.number().int().nullable(),
+  amount: moneySchema,
+});
+export type SplitShare = z.infer<typeof splitShareSchema>;
+
+export const splitMonthSchema = z.object({
+  month: periodKeySchema,
+  partial: z.boolean(),
+  household: z.array(splitShareSchema),
+  personal: z.array(splitShareSchema),
+});
+export type SplitMonth = z.infer<typeof splitMonthSchema>;
+
+export const spendingSplitSchema = z.object({
+  from: periodKeySchema,
+  to: periodKeySchema,
+  months: z.array(splitMonthSchema),
+});
+export type SpendingSplit = z.infer<typeof spendingSplitSchema>;
+
+/**
  * Personal balance history (page "Pessoal"). Read only.
  *
  *   GET /personal/history?userId=&from=&to=  -> 200 PersonalHistory
